@@ -1,5 +1,5 @@
 // Miutif : suivre ses artistes et être prévenu de leurs sorties à 9 h.
-import { searchArtists, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=14";
+import { searchArtists, searchFollowed, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=15";
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -545,7 +545,8 @@ async function removeArtist(id) {
   if (!a) return;
   const pp = `${initial(a.name)}<img src="${photo(a.id)}" alt="">`;
   if (!(await confirmBox("Supprimer cet artiste ?", `Voulez-vous vraiment supprimer ${a.name} ? Tu ne seras plus prévenu de ses sorties.`, "Supprimer", pp))) return;
-  await animateRemoval(document.querySelector(`#artists [data-remove="${CSS.escape(id)}"]`)?.closest("li"));
+  const sel = `[data-remove="${CSS.escape(id)}"]`;
+  await animateRemoval((!$("#results").hidden && document.querySelector(`#results ${sel}`) || document.querySelector(`#artists ${sel}`))?.closest("li"));
   unfollowArtist(id);
 }
 
@@ -568,12 +569,13 @@ function unfollowArtist(id) {
   store.set("releases", releases);
   renderArtists();
   renderNews();
-  if (lastResults.length) renderResults();
+  if ($("#q").value.trim()) renderResults();
   saveAll();
 }
 
 // Recherche
 let lastResults = [];
+let scope = store.get("scope", "new"); // « Découvrir » (nouveaux artistes) ou « Mes artistes » (ceux suivis)
 /** Pendant une recherche, on n'affiche que les résultats (la liste de ses artistes est masquée). */
 function updateSearchMode() {
   const searching = !!$("#q").value.trim();
@@ -583,20 +585,57 @@ function updateSearchMode() {
   if (!searching) { $("#results").hidden = true; lastResults = []; }
 }
 
-const search = debounce(async (q) => {
+/** Lance la recherche selon le choix : Mes artistes = tout de suite, sans réseau ; Découvrir = catalogue Apple. */
+function runSearch(q) {
   if (!q) { updateSearchMode(); return; }
+  if (scope === "mine") { searchCatalog.cancel?.(); renderResults(); return; }
+  searchCatalog(q);
+}
+
+const searchCatalog = debounce(async (q) => {
+  if (scope !== "new" || q !== $("#q").value.trim()) return;
   try {
-    lastResults = await searchArtists(q, config.country);
+    // les artistes déjà suivis n'apparaissent pas : ils sont dans « Mes artistes »
+    const followed = new Set(artists.map((x) => x.id));
+    const found = await searchArtists(q, config.country, 25);
+    if (scope !== "new" || q !== $("#q").value.trim()) return;
+    lastResults = found.filter((x) => !followed.has(x.id)).slice(0, 10);
+    lastHidden = found.length - lastResults.length;
     renderResults();
   } catch {
     // erreur ignorée (plus de message en bas de l\'écran)
   }
 }, 300);
 
+let lastHidden = 0; // résultats retirés car déjà suivis
+
+function renderScope() {
+  document.querySelectorAll("#scope button").forEach((b) => {
+    b.classList.toggle("on", b.dataset.scope === scope);
+    b.setAttribute("aria-checked", String(b.dataset.scope === scope));
+  });
+  $("#q").placeholder = scope === "mine" ? "Chercher dans mes artistes" : "Ajouter un artiste";
+}
+
 function renderResults() {
   const followed = new Set(artists.map((a) => a.id));
   const list = $("#results");
-  list.hidden = !$("#q").value.trim();
+  const q = $("#q").value.trim();
+  list.hidden = !q;
+  if (scope === "mine") {
+    const mine = searchFollowed(artists, q);
+    list.innerHTML = mine.length
+      ? mine.map((a) => `
+      <li>
+        <button class="main" data-open="${esc(a.id)}" data-name="${esc(a.name)}">
+          <span class="avatar">${initial(a.name)}<img src="${photo(a.id)}" alt="" loading="lazy"></span>
+          <span class="name">${esc(a.name)}</span>
+        </button>
+        <button class="x" data-remove="${esc(a.id)}" aria-label="Supprimer ${esc(a.name)}">${ICON_X}</button>
+      </li>`).join("")
+      : '<li><span class="empty" style="padding:16px">Aucun de tes artistes</span></li>';
+    return;
+  }
   list.innerHTML = lastResults.length
     ? lastResults.map((a) => `
       <li>
@@ -608,7 +647,7 @@ function renderResults() {
           ? `<button class="follow on" data-unfollow-artist="${esc(a.id)}" aria-label="Ne plus suivre ${esc(a.name)}">Suivi</button>`
           : `<button class="follow" data-add="${esc(a.id)}">Suivre</button>`}
       </li>`).join("")
-    : '<li><span class="empty" style="padding:16px">Aucun artiste trouvé</span></li>';
+    : `<li><span class="empty" style="padding:16px">${lastHidden ? "Déjà suivi : regarde dans Mes artistes" : "Aucun artiste trouvé"}</span></li>`;
 }
 
 // ---------- Fiche artiste ----------
@@ -640,7 +679,7 @@ async function openArtist(id, fallbackName = "") {
     if (artists.some((a) => a.id === id)) { unfollowArtist(id); }
     else if (addArtists([{ id, name: $("#sheet-name").textContent || name }], { manual: true })) loadReleasesSoon();
     paint();
-    if (lastResults.length) renderResults();
+    if ($("#q").value.trim()) renderResults();
   };
   paint();
   $("#sheet-similar").innerHTML = "";
@@ -1114,7 +1153,18 @@ $("#ob-start").addEventListener("click", () => {
   showTab("new");
   loadReleases();
 });
-$("#q").addEventListener("input", (e) => { updateSearchMode(); search(e.target.value.trim()); });
+$("#q").addEventListener("input", (e) => { updateSearchMode(); runSearch(e.target.value.trim()); });
+$("#scope").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-scope]");
+  if (!b || b.dataset.scope === scope) return;
+  scope = b.dataset.scope;
+  store.set("scope", scope);
+  lastResults = []; lastHidden = 0;
+  renderScope();
+  haptic();
+  const q = $("#q").value.trim();
+  if (q) { if (scope === "new") $("#results").innerHTML = ""; runSearch(q); }
+});
 $("#sheet-close").addEventListener("click", () => closeSheet());
 
 // ---------- Fiche : on la quitte en glissant le doigt vers la droite (comme sur iPhone) ----------
@@ -1202,6 +1252,8 @@ sheet.addEventListener("touchend", swipeEnd);
 sheet.addEventListener("touchcancel", swipeEnd);
 
 $("#results").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-remove]")?.dataset.remove;
+  if (rm) return removeArtist(rm);
   const off = e.target.closest("[data-unfollow-artist]")?.dataset.unfollowArtist;
   if (off) {
     unfollowArtist(off);
@@ -1469,6 +1521,7 @@ async function start() {
   if (params.get("open")) openInMusic(params.get("open"));
 
   $("#install").hidden = !(isIOS && !standalone);
+  renderScope();
   renderArtists();
   renderPlaylists();
   renderNews(); // tout de suite, depuis la dernière visite : pas d'écran de chargement

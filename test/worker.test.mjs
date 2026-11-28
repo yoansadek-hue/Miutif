@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { createECDH, randomBytes } from "node:crypto";
 import worker from "../src/worker.js";
 import { b64url } from "../src/push.js";
-import { searchArtists, recentReleases, discography, featOf, filterUpcoming, catalogReleases, artistCatalog } from "../public/music.js";
+import { searchFollowed, searchArtists, recentReleases, discography, featOf, filterUpcoming, catalogReleases, artistCatalog } from "../public/music.js";
 
 const ece = createRequire(import.meta.url)("http_ece");
 let failed = 0;
@@ -108,6 +108,9 @@ const user = (id) => JSON.parse(kv.get(`u:${id}`));
 const notes = (id) => JSON.parse(kv.get(`n:${id}`) || "{}"); // historique des notifications (fiche à part)
 
 // --- Catalogue (module partagé app / robot)
+const mesArtistes = [{ id: "1", name: "Damso" }, { id: "2", name: "Ninho" }, { id: "3", name: "Angèle" }, { id: "4", name: "Hamza & Damso" }];
+check(JSON.stringify(searchFollowed(mesArtistes, "dams").map((x) => x.id)) === JSON.stringify(["1", "4"]), "mes artistes : ceux qui commencent par le texte d'abord");
+check(searchFollowed(mesArtistes, "angele")[0]?.id === "3" && searchFollowed(mesArtistes, "zzz").length === 0, "mes artistes : sans accents, rien si aucun");
 const found = await searchArtists("artiste");
 check(found[0]?.id === "111" && found[0].genre === "Rap", "recherche d'artiste");
 const rel = await recentReleases(["111", "222"]);

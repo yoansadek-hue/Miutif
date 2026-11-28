@@ -26,7 +26,18 @@ const words = (s) => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/
  * Apple classe mal les homonymes : on croise sa liste d'artistes avec une recherche de titres
  * (un artiste dont les titres sortent en tête est populaire pour ce qu'on a tapé).
  */
-export async function searchArtists(term, country = "fr") {
+/** Recherche parmi les artistes suivis : ceux dont le nom commence par le texte d'abord, puis ceux qui le contiennent. */
+export function searchFollowed(list, term) {
+  const t = simplify(term);
+  if (!t) return [];
+  return list
+    .map((a) => ({ a, n: simplify(a.name) }))
+    .filter(({ n }) => n.includes(t))
+    .sort((x, y) => (y.n.startsWith(t) - x.n.startsWith(t)) || x.a.name.localeCompare(y.a.name, "fr", { sensitivity: "base" }))
+    .map(({ a }) => a);
+}
+
+export async function searchArtists(term, country = "fr", limit = 10) {
   const q = encodeURIComponent(term);
   const [artists, songs] = await Promise.all([
     getJSON(`${ITUNES}/search?term=${q}&entity=musicArtist&country=${country}&limit=25`),
@@ -70,7 +81,7 @@ export async function searchArtists(term, country = "fr") {
       shown.add(k);
       return true;
     })
-    .slice(0, 10)
+    .slice(0, limit)
     .map(({ id, name, genre }) => ({ id, name, genre }));
 }
 

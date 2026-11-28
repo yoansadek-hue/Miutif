@@ -52,7 +52,7 @@
     transform-origin: 1.25px 11px; transform: rotate(calc(var(--i) * 45deg)); animation: splashspoke 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
   @keyframes splashspoke { 0% { opacity: 1; } 100% { opacity: 0.22; } }
 </style>
-<link rel="stylesheet" href="/style.css?v=28">
+<link rel="stylesheet" href="/style.css?v=29">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -76,6 +76,10 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input id="q" type="search" placeholder="Ajouter un artiste" autocomplete="off" enterkeyhint="search">
       </label>
+      <div class="seg scope" id="scope" role="radiogroup" aria-label="Où chercher">
+        <button data-scope="new" role="radio">Découvrir</button>
+        <button data-scope="mine" role="radio">Mes artistes</button>
+      </div>
       <ul class="list results" id="results" hidden></ul>
       <div id="artists"></div>
       <p class="empty" id="artists-empty">Ajoute une playlist dans Réglages, ou cherche un artiste ci-dessus.</p>
@@ -244,6 +248,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=41" type="module"></script>
+<script src="/app.js?v=42" type="module"></script>
 </body>
 </html>
