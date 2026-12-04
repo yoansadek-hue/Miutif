@@ -1,5 +1,5 @@
 // Miutif : suivre ses artistes et être prévenu de leurs sorties à 9 h.
-import { searchArtists, searchFollowed, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=15";
+import { searchArtists, searchFollowed, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=16";
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -925,7 +925,12 @@ async function loadReleasesNow() {
   if (!artists.length) { releases = []; renderNews(); return; }
   if (!releases.length) renderNews(true); // l'écran de chargement seulement s'il n'y a encore rien à montrer
   try {
+    const before = releases;
     ({ recent: releases, upcoming } = await catalogReleases(artists.map((a) => a.id), { country: config.country, days: 30 }));
+    // Apple oublie parfois une sortie d'une réponse à l'autre : on garde celles déjà vues (30 jours, artistes suivis)
+    const followed = new Set(artists.map((x) => x.id)), have = new Set(releases.map((x) => x.id));
+    const kept = before.filter((x) => !have.has(x.id) && followed.has(x.artistId) && Date.now() - Date.parse(x.date) <= 30 * 86400000);
+    if (kept.length) releases = [...releases, ...kept].sort((x, y) => y.date.localeCompare(x.date));
     store.set("releases", releases);
     store.set("upcoming", upcoming);
   } catch {

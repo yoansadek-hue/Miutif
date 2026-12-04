@@ -37,8 +37,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Récupérer le passage précédent (branche data)
+        run: git fetch --depth=1 origin data && git show origin/data:releases.json > prev.json || echo '{}' > prev.json
       - name: Récupérer les sorties chez Apple
-        run: node scripts/fetch-releases.mjs out/releases.json
+        run: node scripts/fetch-releases.mjs out/releases.json prev.json
       - name: Publier sur la branche data
         working-directory: out
         run: |

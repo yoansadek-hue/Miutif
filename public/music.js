@@ -260,13 +260,18 @@ export async function artistCatalog(artistId, country = "fr") {
 }
 
 /** Toutes les sorties connues des artistes donnés (récentes et à venir), une entrée par artiste suivi. */
-async function lookupReleases(artistIds, country) {
+async function lookupReleases(artistIds, country, limits = [15]) {
   const found = new Map();
   // toutes les requêtes partent en même temps (3 fois plus rapide qu'une par une avec 300 artistes)
   // sort=recent est indispensable (sinon Apple trie par popularité) mais approximatif :
   // on prend 15 sorties par artiste et on trie nous-mêmes.
-  const pages = await Promise.all(chunks([...new Set(artistIds)], 40).map((ids) =>
-    getJSON(`${ITUNES}/lookup?id=${ids.join(",")}&entity=album&sort=recent&limit=15&country=${country}`)));
+  // Apple garde chaque réponse en cache séparément, et certaines copies sont en retard (une sortie du jour
+  // présente avec limit=15 peut manquer avec limit=25) : avec plusieurs `limits`, les réponses sont fusionnées.
+  const urls = [];
+  for (const ids of chunks([...new Set(artistIds)], 40)) {
+    for (const limit of limits) urls.push(`${ITUNES}/lookup?id=${ids.join(",")}&entity=album&sort=recent&limit=${limit}&country=${country}`);
+  }
+  const pages = await Promise.all(urls.map((u) => getJSON(u)));
   for (const json of pages) {
     let current = null;
     for (const r of json.results || []) {
@@ -289,8 +294,8 @@ export function filterUpcoming(releases, { days = 180, now = Date.now() } = {}) 
 }
 
 /** Sorties récentes des artistes donnés (une entrée par artiste suivi et par sortie si dedupe=false). */
-export async function recentReleases(artistIds, { country = "fr", days = 30, now = Date.now(), dedupe = true } = {}) {
-  return filterRecent(await lookupReleases(artistIds, country), { days, now, dedupe });
+export async function recentReleases(artistIds, { country = "fr", days = 30, now = Date.now(), dedupe = true, limits } = {}) {
+  return filterRecent(await lookupReleases(artistIds, country, limits), { days, now, dedupe });
 }
 
 /** Sorties récentes ET à venir, avec les mêmes requêtes : { recent, upcoming }. */
