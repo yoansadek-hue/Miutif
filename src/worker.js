@@ -44,7 +44,7 @@ export default {
 // Le réveil de Cloudflare, lui, est précis : il lance le robot à :45 chaque heure (donc à 10 h 45, avant la notif de 11 h).
 // Il faut un jeton GitHub (secret GITHUB_TOKEN) autorisé à lancer les « Actions » du dépôt.
 // toutes les 15 min : Apple publie ses nouveautés dans son API avec du retard, il faut repasser souvent
-const ROBOT_CRON = "0,15,30,45 * * * *";
+const ROBOT_CRON = "5,20,35,50 * * * *";
 async function startRobot(env) {
   if (!env.GITHUB_TOKEN) return 0;
   const res = await fetch(`https://api.github.com/repos/${env.GITHUB_REPO || "yoansadek-hue/Miutif"}/actions/workflows/sorties.yml/dispatches`, {

@@ -232,7 +232,7 @@ await runCron("2026-11-20T10:00:00Z");
 check(!user(id).sub, "abonnement mort (notifs coupées) : supprimé");
 
 // --- lancement du robot par le réveil de Cloudflare (à :45)
-const robotCron = async () => { const jobs = []; await worker.scheduled({ cron: "0,15,30,45 * * * *", scheduledTime: NOW }, env, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs); };
+const robotCron = async () => { const jobs = []; await worker.scheduled({ cron: "5,20,35,50 * * * *", scheduledTime: NOW }, env, { waitUntil: (p) => jobs.push(p) }); await Promise.all(jobs); };
 await robotCron();
 check(dispatches.length === 0, "robot : rien n'est lancé tant que le jeton GitHub n'est pas configuré");
 env.GITHUB_TOKEN = "jeton-test";
