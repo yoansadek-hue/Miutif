@@ -352,8 +352,10 @@ const pullResume = {};
  * Appui sur l'onglet déjà ouvert : la page remonte tout en haut.
  */
 function tapTab(tab) {
-  const sheetOpen = !$("#sheet").hidden;
-  if (sheetOpen) closeSheet();
+  const ratesOpen = !$("#ratesview").hidden;
+  if (ratesOpen) closeRates();
+  const sheetOpen = !$("#sheet").hidden || ratesOpen;
+  if (!$("#sheet").hidden) closeSheet();
   if (tab === current) {
     if (sheetOpen) return;
     // en pleine recherche : l'onglet Artistes efface la recherche et ramène à la liste
@@ -1335,11 +1337,11 @@ $("#grid-items").addEventListener("click", (e) => {
   const url = e.target.closest("[data-url]")?.dataset.url;
   if (url) openInMusic(url);
 });
-// glisser vers la droite pour revenir (comme la page d'artiste)
-(() => {
+// glisser vers la droite pour revenir (comme la page d'artiste) : grille et « Mes notes »
+function swipeBack(gridview, closeGrid) {
   let g = null;
   gridview.addEventListener("touchstart", (e) => {
-    if (e.touches.length !== 1 || gridview.classList.contains("leaving")) return;
+    if (e.touches.length !== 1 || gridview.classList.contains("leaving") || e.target.closest(".chips")) return;
     g = { x0: e.touches[0].clientX, y0: e.touches[0].clientY, dx: 0, t0: performance.now(), dir: null };
   }, { passive: true });
   gridview.addEventListener("touchmove", (e) => {
@@ -1362,7 +1364,8 @@ $("#grid-items").addEventListener("click", (e) => {
   };
   gridview.addEventListener("touchend", end);
   gridview.addEventListener("touchcancel", end);
-})();
+}
+swipeBack(gridview, closeGrid);
 
 // ---------- Photo de l'artiste en grand ----------
 $("#sheet-avatar").addEventListener("click", () => {
@@ -1539,11 +1542,22 @@ function renderRates() {
 function openRates() {
   renderRates();
   $("#rates-scroller").scrollTop = 0;
+  ratesView.classList.remove("leaving");
+  ratesView.style.transform = "";
   ratesView.hidden = false;
   haptic();
 }
 $("#open-rates").addEventListener("click", openRates);
-$("#rates-back").addEventListener("click", () => { ratesView.hidden = true; });
+function closeRates(from = 0) {
+  if (ratesView.hidden) return;
+  if (reduced()) { ratesView.hidden = true; return; }
+  ratesView.classList.add("leaving");
+  ratesView.style.transform = `translateX(${from}px)`;
+  requestAnimationFrame(() => { ratesView.style.transform = "translateX(100%)"; });
+  setTimeout(() => { ratesView.hidden = true; ratesView.classList.remove("leaving"); ratesView.style.transform = ""; }, 300);
+}
+$("#rates-back").addEventListener("click", () => closeRates());
+swipeBack(ratesView, closeRates);
 $("#rates-type").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) { ratesType = b.dataset.type; renderRates(); } });
 $("#rates-min").addEventListener("click", (e) => { const b = e.target.closest("[data-min]"); if (b) { ratesMin = b.dataset.min; renderRates(); } });
 $("#rates-sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (b) { ratesSort = b.dataset.sort; renderRates(); } });

@@ -493,7 +493,7 @@ label.row { cursor: pointer; }
 /* bouton étoile en haut de Nouveautés + écran « Mes notes » */
 .head { position: relative; }
 .head-btn { position: absolute; right: 2px; top: 4px; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); }
-.head-btn svg { width: 20px; height: 20px; fill: #ffd60a; }
+.head-btn svg { width: 20px; height: 20px; fill: var(--navy); stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
 .head-btn:active { background: var(--surface-press); }
 .ratesview { z-index: 38; }
 body.split-on .sheet.ratesview { left: 0; z-index: 38; animation: push 0.34s cubic-bezier(0.2, 0.9, 0.3, 1); }
