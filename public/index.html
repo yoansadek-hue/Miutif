@@ -52,7 +52,7 @@
     transform-origin: 1.25px 11px; transform: rotate(calc(var(--i) * 45deg)); animation: splashspoke 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
   @keyframes splashspoke { 0% { opacity: 1; } 100% { opacity: 0.22; } }
 </style>
-<link rel="stylesheet" href="/style.css?v=34">
+<link rel="stylesheet" href="/style.css?v=35">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -208,36 +208,41 @@
 
 <!-- Mes notes -->
 <div class="sheet ratesview" id="ratesview" hidden role="dialog" aria-modal="true" aria-labelledby="rates-title">
-  <div class="sheet-bar">
-    <button class="close back" id="rates-back" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-  </div>
   <div class="sheet-view">
     <div class="scroller" id="rates-scroller">
-      <div class="grid-head"><h1 id="rates-title">Mes notes</h1><p class="sub" id="rates-sub"></p></div>
-      <label class="field">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="rates-q" type="search" placeholder="Rechercher dans mes notes" autocomplete="off" enterkeyhint="search">
-      </label>
-      <div class="seg" id="rates-type">
-        <button data-type="all">Tout <small></small></button>
-        <button data-type="song">Sons <small></small></button>
-        <button data-type="album">Albums <small></small></button>
-        <button data-type="artist">Artistes <small></small></button>
-      </div>
-      <div class="chips" id="rates-min">
-        <button data-min="all">Toutes</button>
-        <button data-min="5">★ 5</button>
-        <button data-min="4">★ 4 et +</button>
-        <button data-min="3">★ 3 et +</button>
-        <button data-min="low">Moins de 3</button>
-      </div>
-      <div class="chips" id="rates-sort">
-        <button data-sort="best">Meilleures</button>
-        <button data-sort="worst">Moins bonnes</button>
-        <button data-sort="recent">Récentes</button>
-      </div>
-      <ul class="list" id="rates-list"></ul>
-      <p class="empty" id="rates-empty" hidden></p>
+      <section class="page">
+        <header class="head">
+          <h1 id="rates-title">Notes</h1>
+          <p class="sub" id="rates-sub"></p>
+        </header>
+        <label class="field">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="rates-q" type="search" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search">
+        </label>
+        <div class="seg" id="rates-type">
+          <button data-type="all">Tout</button>
+          <button data-type="song">Sons</button>
+          <button data-type="album">Albums</button>
+          <button data-type="artist">Artistes</button>
+        </div>
+        <div class="rf-label">Étoiles</div>
+        <div class="chips star-chips" id="rates-stars"></div>
+        <div class="rf-label">Trier</div>
+        <div class="chips" id="rates-sort">
+          <button data-sort="best">Les mieux notés</button>
+          <button data-sort="worst">Les moins bien notés</button>
+          <button data-sort="recent">Notés récemment</button>
+          <button data-sort="az">A à Z</button>
+        </div>
+        <div id="rates-artists-wrap" hidden>
+          <div class="rf-label">Artiste</div>
+          <div class="carousel rf-artists" id="rates-artists"></div>
+        </div>
+        <button class="link rf-reset" id="rates-reset" hidden>Effacer les filtres</button>
+        <div id="rates-top"></div>
+        <div id="rates-list"></div>
+        <p class="empty" id="rates-empty" hidden></p>
+      </section>
     </div>
   </div>
 </div>
@@ -299,6 +304,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=50" type="module"></script>
+<script src="/app.js?v=52" type="module"></script>
 </body>
 </html>

@@ -500,12 +500,11 @@ label.row { cursor: pointer; }
 .head-btn:active { background: var(--surface-press); }
 .ratesview { z-index: 38; }
 body.split-on .sheet.ratesview { left: 0; z-index: 38; animation: push 0.34s cubic-bezier(0.2, 0.9, 0.3, 1); }
-#rates-type small { font-weight: 500; opacity: 0.6; margin-left: 2px; }
 .chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: -6px 0 12px; }
 .chips::-webkit-scrollbar { display: none; }
 .chips button { flex: none; height: 30px; padding: 0 12px; border-radius: 999px; font-size: 13.5px; font-weight: 600; color: var(--muted); background: var(--surface); }
 .chips button.on { color: var(--navy); background: #fff; }
-#rates-list .avatar { width: 44px; height: 44px; flex: none; }
+#rates-list .avatar { width: 56px; height: 56px; flex: none; }
 
 /* appui long : pas de menu iOS ni de sélection de texte */
 #news [data-url], #upcoming [data-url], #sheet-disco [data-url], #grid-items [data-url] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
@@ -530,3 +529,30 @@ body.split-on .sheet.ratesview { left: 0; z-index: 38; animation: push 0.34s cub
 .star-btn svg { width: 22px; height: 22px; fill: none; stroke: var(--faint); stroke-width: 1.7; stroke-linejoin: round; }
 .star-btn.on svg { fill: #fff; stroke: #fff; }
 .star-btn:active svg { transform: scale(1.2); }
+
+/* ---------- page Notes (placée comme les onglets) ---------- */
+.ratesview .scroller { padding: 0 24px 0 0; }
+.ratesview .sheet-view .scroller > * { max-width: none; }
+.rf-label { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 4px 8px; }
+.ratesview .seg { margin-bottom: 14px; }
+.ratesview .chips { margin: 0 0 14px; }
+.star-chips button { padding: 0 12px; display: grid; place-items: center; }
+.star-chips .ministars .st svg { stroke: currentColor; }
+.star-chips button.on .ministars .st svg { fill: var(--navy); stroke: var(--navy); }
+.star-chips button:not(.on) .ministars .st svg { fill: #fff; stroke: #fff; }
+.star-chips button.dim { opacity: 0.35; }
+.rf-artists { gap: 14px; margin: 0 0 12px; padding-bottom: 2px; }
+.rf-artist { flex: 0 0 64px; display: grid; justify-items: center; gap: 5px; }
+.rf-artist .avatar { width: 56px; height: 56px; font-size: 22px; box-shadow: 0 0 0 2px transparent; transition: box-shadow 0.2s, opacity 0.2s; }
+.rf-artist small { font-size: 12px; color: var(--muted); max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-artist.on .avatar { box-shadow: 0 0 0 2px var(--navy), 0 0 0 4px #fff; }
+.rf-artist.on small { color: var(--text); font-weight: 600; }
+.rf-artists:has(.on) .rf-artist:not(.on) .avatar { opacity: 0.45; }
+.rf-reset { display: block; margin: -2px 4px 10px; font-size: 15px; color: var(--accent); }
+.rf-reset[hidden] { display: none; }
+#rates-top .sugg-head { margin-top: 8px; }
+#rates-top .carousel { margin-bottom: 8px; }
+.rate-group { margin-top: 18px; }
+.rg-head { display: flex; align-items: center; justify-content: space-between; }
+.rg-head .ministars .st svg { fill: #fff; stroke: #fff; }
+#rates-list .lines .ministars { margin-top: 4px; }
