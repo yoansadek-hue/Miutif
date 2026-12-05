@@ -23,7 +23,8 @@ let excluded = new Set(store.get("excluded", [])); // artistes retirés à la ma
 let releases = store.get("releases", []);
 let upcoming = store.get("upcoming", []);               // sorties à venir (précommandes)
 let seen = new Set(store.get("seen", []));              // sorties déjà ouvertes (sans pastille)
-let ratings = store.get("ratings", {});                 // notes sur 5 : { idSortie: n, "a:idArtiste": n }
+// notes sur 5 (au quart ou au tiers d'étoile près) : { idSortie | "a:idArtiste": { n, title, artist, kind, artwork, url, at } }
+let ratings = Object.fromEntries(Object.entries(store.get("ratings", {})).map(([k, v]) => [k, typeof v === "number" ? { n: v } : v]));
 let notifyHour = store.get("notifyHour", 9); // heure du récap
 let quiet = store.get("quiet", false);          // mode silencieux : seulement le récap
 let config = { hour: 9, appleMusic: false, vapidKey: null, country: store.get("country", "fr") };
@@ -670,7 +671,7 @@ async function openArtist(id, fallbackName = "") {
   sheetPhoto = null;
   $("#sheet-disco").innerHTML = '<p class="empty">Chargement de la discographie…</p>';
   $("#sheet-open").onclick = () => openInMusic(`https://music.apple.com/${config.country}/artist/${id}`);
-  paintStars($("#sheet-stars"), `a:${id}`);
+  paintStars($("#sheet-stars"), `a:${id}`, null, { title: name, type: "artist", artistId: id, artwork: photo(id), url: `https://music.apple.com/${config.country}/artist/${id}` });
   const followBtn = $("#sheet-follow");
   const paint = () => {
     const on = artists.some((a) => a.id === id);
@@ -819,7 +820,16 @@ function dayLabel(date) {
 }
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-const rateBadge = (id) => `<span class="rate" data-rate="${esc(id)}"${ratings[id] ? "" : " hidden"}>${STAR}${ratings[id] || ""}</span>`;
+const FRAC = { 0.25: "¼", 0.33: "⅓", 0.5: "½", 0.67: "⅔", 0.75: "¾" };
+/** 3.75 → « 3¾ », 0.33 → « ⅓ » */
+function fmtRate(n) {
+  const i = Math.floor(n + 1e-6), f = FRAC[Math.round((n - i) * 100) / 100] || "";
+  return f ? `${i || ""}${f}` : String(i);
+}
+const rateOf = (id) => ratings[id]?.n || 0;
+const rateBadge = (id) => `<span class="rate" data-rate="${esc(id)}"${rateOf(id) ? "" : " hidden"}>${STAR}${rateOf(id) ? fmtRate(rateOf(id)) : ""}</span>`;
+/** Petites étoiles en lecture seule (remplissage partiel). */
+const miniStars = (n) => `<span class="ministars" style="--fill:${(n / 5) * 100}%"><span>${STAR.repeat(5)}</span><span class="on">${STAR.repeat(5)}</span></span>`;
 const idOfUrl = (url) => (String(url).match(/\/(\d+)(?:\?.*)?$/) || [])[1] || "";
 
 const featFor = (r) => featOf(r, artists.find((a) => a.id === r.artistId)?.name);
@@ -1230,7 +1240,7 @@ function closeSheet(from = 0) {
 
 let swipe = null;
 sheet.addEventListener("touchstart", (e) => {
-  if (e.touches.length !== 1 || sheet.classList.contains("leaving") || isSplit() || e.target.closest(".carousel")) return;
+  if (e.touches.length !== 1 || sheet.classList.contains("leaving") || isSplit() || e.target.closest(".carousel, .stars")) return;
   const t = e.touches[0];
   swipe = { x0: t.clientX, y0: t.clientY, dx: 0, t0: performance.now(), dir: null };
 }, { passive: true });
@@ -1391,37 +1401,70 @@ function markUnseen(id) {
   renderNews();
 }
 
-// ---------- Notes sur 5 (sons, albums, artistes) ----------
-function setRating(key, n) {
-  if (n) ratings[key] = n; else delete ratings[key];
-  store.set("ratings", ratings);
-  document.querySelectorAll(`[data-rate="${CSS.escape(key)}"]`).forEach((el) => { el.hidden = !n; el.innerHTML = STAR + (n || ""); });
-  document.querySelectorAll(`.stars[data-key="${CSS.escape(key)}"]`).forEach((el) => paintStars(el, key));
-  lastNewsHtml = null;
-  haptic();
+// ---------- Notes sur 5 (sons, albums, artistes), au quart ou au tiers d'étoile près ----------
+const STEPS = [0, 0.25, 0.33, 0.5, 0.67, 0.75, 1]; // fractions possibles dans une étoile
+function snapRate(x) { // x entre 0 et 5
+  const i = Math.min(4, Math.floor(x)), f = x - i;
+  const s = STEPS.reduce((b, v) => (Math.abs(v - f) < Math.abs(b - f) ? v : b), 0);
+  return Math.min(5, Math.max(0, i + s));
 }
-function paintStars(box, key) {
+function setRating(key, n, meta = {}) {
+  if (n) ratings[key] = { ...ratings[key], ...meta, n, at: Date.now() }; else delete ratings[key];
+  store.set("ratings", ratings);
+  document.querySelectorAll(`[data-rate="${CSS.escape(key)}"]`).forEach((el) => { el.hidden = !n; el.innerHTML = STAR + (n ? fmtRate(n) : ""); });
+  document.querySelectorAll(`.stars[data-key="${CSS.escape(key)}"]`).forEach((el) => paintStars(el, key, null, el._meta));
+  lastNewsHtml = null;
+  if (!ratesView.hidden) renderRates();
+}
+function paintStars(box, key, value = null, meta) {
   if (!box) return;
   box.dataset.key = key;
-  const n = ratings[key] || 0;
-  box.innerHTML = [1, 2, 3, 4, 5].map((i) => `<button data-star="${i}" class="${i <= n ? "on" : ""}" aria-label="${i} étoile${i > 1 ? "s" : ""}">${STAR}</button>`).join("");
+  if (meta) box._meta = meta;
+  const n = value ?? rateOf(key);
+  box.style.setProperty("--fill", `${(n / 5) * 100}%`);
+  box.innerHTML = `<span class="track"><span>${STAR.repeat(5)}</span><span class="on">${STAR.repeat(5)}</span></span>
+    <span class="val">${n ? fmtRate(n) : "Glisse pour noter"}</span>${n && value == null ? '<button class="clear" data-clear>Effacer</button>' : ""}`;
 }
-// toucher une étoile note ; toucher la note actuelle l'efface
-document.addEventListener("click", (e) => {
-  const b = e.target.closest(".stars [data-star]");
-  if (!b) return;
-  const key = b.parentElement.dataset.key, n = +b.dataset.star;
-  setRating(key, ratings[key] === n ? 0 : n);
-});
+// glisser (ou toucher) sur les étoiles : note au quart / tiers près, enregistrée au relâchement
+(() => {
+  let drag = null;
+  const valueAt = (track, x) => { const b = track.getBoundingClientRect(); return Math.max(0.25, snapRate(Math.max(0, Math.min(1, (x - b.left) / b.width)) * 5 + 0.0001)); };
+  document.addEventListener("pointerdown", (e) => {
+    const box = e.target.closest(".stars"), track = e.target.closest(".stars .track");
+    if (!box || !track) return;
+    e.preventDefault();
+    drag = { box, track, n: valueAt(track, e.clientX), last: null };
+    paintStars(box, box.dataset.key, drag.n);
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const n = valueAt(drag.box.querySelector(".track"), e.clientX);
+    if (n !== drag.n) { drag.n = n; paintStars(drag.box, drag.box.dataset.key, n); if (navigator.vibrate) navigator.vibrate(3); }
+  });
+  const end = () => {
+    if (!drag) return;
+    const { box, n } = drag; drag = null;
+    if (n) { setRating(box.dataset.key, n, box._meta || {}); haptic(); } else paintStars(box, box.dataset.key);
+  };
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+  document.addEventListener("click", (e) => {
+    const c = e.target.closest(".stars [data-clear]");
+    if (c) { setRating(c.parentElement.dataset.key, 0); haptic(); }
+  });
+})();
 
 /** Feuille ouverte par un appui long : note + pastille « pas encore écouté ». */
 function openRate(row) {
   const url = row.dataset.url, id = row.dataset.id || idOfUrl(url);
-  const r = [...releases, ...upcoming, ...Object.values(sheetSections).flatMap((s) => s.items)].find((x) => x.id === id || idOfUrl(x.url) === id) || {};
+  const r = [...releases, ...upcoming, ...Object.values(sheetSections).flatMap((s) => s.items)].find((x) => x.id === id || idOfUrl(x.url) === id) || ratings[id] || {};
   $("#rate-cover").src = r.artwork || row.querySelector("img")?.src || "";
   $("#rate-title").textContent = r.title || row.querySelector("b")?.textContent || "";
   $("#rate-sub").textContent = r.artist ? `${r.artist}${r.kind ? ` · ${r.kind}` : ""}` : "";
-  paintStars($("#rate-stars"), id);
+  paintStars($("#rate-stars"), id, null, {
+    title: r.title || ratings[id]?.title || row.querySelector("b")?.textContent || "", artist: r.artist || ratings[id]?.artist || "",
+    kind: r.kind || ratings[id]?.kind || "", artwork: r.artwork || ratings[id]?.artwork || row.querySelector("img")?.src || "", url, type: "release",
+  });
   const inNews = releases.some((x) => x.id === id) || upcoming.some((x) => x.id === id);
   const unread = $("#rate-unread");
   unread.hidden = !inNews;
@@ -1440,7 +1483,7 @@ $("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeR
 
 // appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
 (() => {
-  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items";
+  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items, #rates-list";
   let t = null, x0 = 0, y0 = 0, fired = false;
   const cancel = () => { clearTimeout(t); t = null; };
   document.addEventListener("pointerdown", (e) => {
@@ -1456,6 +1499,60 @@ $("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeR
   document.addEventListener("click", (e) => { if (fired) { fired = false; if (e.target.closest(ZONES)) { e.stopPropagation(); e.preventDefault(); } } }, true);
   document.addEventListener("contextmenu", (e) => { if (e.target.closest(ZONES)) e.preventDefault(); });
 })();
+
+// ---------- Mes notes : triées, filtrables ----------
+const ratesView = $("#ratesview");
+let ratesType = "all", ratesMin = "all", ratesSort = "best";
+function renderRates() {
+  const isArtist = (k) => k.startsWith("a:");
+  const typeOf = (k, r) => isArtist(k) ? "artist" : r.kind === "Single" ? "song" : "album";
+  let list = Object.entries(ratings).filter(([, r]) => r && r.n).map(([k, r]) => ({ k, ...r, t: typeOf(k, r) }));
+  const counts = { all: list.length, song: 0, album: 0, artist: 0 };
+  for (const x of list) counts[x.t]++;
+  document.querySelectorAll("#rates-type [data-type]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.type === ratesType);
+    b.querySelector("small").textContent = counts[b.dataset.type] || "";
+  });
+  document.querySelectorAll("#rates-min [data-min]").forEach((b) => b.classList.toggle("on", b.dataset.min === ratesMin));
+  document.querySelectorAll("#rates-sort [data-sort]").forEach((b) => b.classList.toggle("on", b.dataset.sort === ratesSort));
+  if (ratesType !== "all") list = list.filter((x) => x.t === ratesType);
+  if (ratesMin === "low") list = list.filter((x) => x.n < 3);
+  else if (ratesMin !== "all") list = list.filter((x) => x.n >= +ratesMin);
+  list.sort(ratesSort === "recent" ? (x, y) => (y.at || 0) - (x.at || 0)
+    : ratesSort === "worst" ? (x, y) => x.n - y.n || (y.at || 0) - (x.at || 0)
+    : (x, y) => y.n - x.n || (y.at || 0) - (x.at || 0));
+  $("#rates-sub").textContent = plural(counts.all, "note");
+  $("#rates-list").innerHTML = list.map((x) => {
+    const artistRow = x.t === "artist", aid = x.artistId || x.k.slice(2);
+    const sub = artistRow ? "Artiste" : [x.artist, x.kind === "Single" ? "Son" : x.kind].filter(Boolean).join(" · ");
+    const img = artistRow ? `<span class="avatar">${initial(x.title || "?")}<img src="${esc(x.artwork || photo(aid))}" alt=""></span>`
+      : `<img class="cover" src="${esc(x.artwork || "")}" alt="" loading="lazy" decoding="async">`;
+    return `<li><button class="main" ${artistRow ? `data-artist="${esc(aid)}" data-name="${esc(x.title || "")}"` : `data-url="${esc(x.url || "")}"`}>
+      ${img}
+      <span class="lines"><b>${esc(x.title || "Sans titre")}</b><span>${esc(sub)}</span></span>
+      <span class="rate-side">${miniStars(x.n)}<b>${fmtRate(x.n)}</b></span>
+    </button></li>`;
+  }).join("");
+  $("#rates-empty").hidden = list.length > 0;
+  $("#rates-empty").textContent = counts.all ? "Aucune note avec ce filtre." : "Appui long sur un son ou un album pour le noter. Les artistes se notent sur leur page.";
+}
+function openRates() {
+  renderRates();
+  $("#rates-scroller").scrollTop = 0;
+  ratesView.hidden = false;
+  haptic();
+}
+$("#open-rates").addEventListener("click", openRates);
+$("#rates-back").addEventListener("click", () => { ratesView.hidden = true; });
+$("#rates-type").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) { ratesType = b.dataset.type; renderRates(); } });
+$("#rates-min").addEventListener("click", (e) => { const b = e.target.closest("[data-min]"); if (b) { ratesMin = b.dataset.min; renderRates(); } });
+$("#rates-sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (b) { ratesSort = b.dataset.sort; renderRates(); } });
+$("#rates-list").addEventListener("click", (e) => {
+  const row = e.target.closest(".main");
+  if (!row) return;
+  if (row.dataset.artist) openArtist(row.dataset.artist, row.dataset.name);
+  else if (row.dataset.url) openInMusic(row.dataset.url);
+});
 
 $("#mark-all").addEventListener("click", () => {
   markSeen([...releases, ...upcoming].map((r) => r.id));
@@ -1480,7 +1577,7 @@ $("#mark-all").addEventListener("click", () => {
   };
   vp.addEventListener("touchstart", (e) => {
     finishAnim();
-    if (e.touches.length !== 1 || !sheet.hidden || azEl.classList.contains("active") || isSplit()) { g = null; return; }
+    if (e.touches.length !== 1 || !sheet.hidden || !ratesView.hidden || azEl.classList.contains("active") || isSplit()) { g = null; return; }
     const t = e.touches[0];
     g = { x0: t.clientX, y0: t.clientY, dx: 0, dir: null, idx: TABS.indexOf(current), w: vp.clientWidth, s: [[performance.now(), t.clientX]], raf: 0 };
   }, { passive: true });

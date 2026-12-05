@@ -52,7 +52,7 @@
     transform-origin: 1.25px 11px; transform: rotate(calc(var(--i) * 45deg)); animation: splashspoke 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
   @keyframes splashspoke { 0% { opacity: 1; } 100% { opacity: 0.22; } }
 </style>
-<link rel="stylesheet" href="/style.css?v=30">
+<link rel="stylesheet" href="/style.css?v=31">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -90,6 +90,7 @@
     <div class="scroller tab-scroller off" id="scroll-new">
     <section class="page" id="tab-new">
       <header class="head">
+        <button class="head-btn" id="open-rates" aria-label="Mes notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg></button>
         <h1>Nouveautés</h1>
         <p class="sub" id="new-sub">Les 30 derniers jours</p>
       </header>
@@ -205,6 +206,38 @@
   </div>
 </div>
 
+<!-- Mes notes -->
+<div class="sheet ratesview" id="ratesview" hidden role="dialog" aria-modal="true" aria-labelledby="rates-title">
+  <div class="sheet-bar">
+    <button class="close back" id="rates-back" aria-label="Retour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+  </div>
+  <div class="sheet-view">
+    <div class="scroller" id="rates-scroller">
+      <div class="grid-head"><h1 id="rates-title">Mes notes</h1><p class="sub" id="rates-sub"></p></div>
+      <div class="seg" id="rates-type">
+        <button data-type="all">Tout <small></small></button>
+        <button data-type="song">Sons <small></small></button>
+        <button data-type="album">Albums <small></small></button>
+        <button data-type="artist">Artistes <small></small></button>
+      </div>
+      <div class="chips" id="rates-min">
+        <button data-min="all">Toutes</button>
+        <button data-min="5">★ 5</button>
+        <button data-min="4">★ 4 et +</button>
+        <button data-min="3">★ 3 et +</button>
+        <button data-min="low">Moins de 3</button>
+      </div>
+      <div class="chips" id="rates-sort">
+        <button data-sort="best">Meilleures</button>
+        <button data-sort="worst">Moins bonnes</button>
+        <button data-sort="recent">Récentes</button>
+      </div>
+      <ul class="list" id="rates-list"></ul>
+      <p class="empty" id="rates-empty" hidden></p>
+    </div>
+  </div>
+</div>
+
 <!-- Photo de l'artiste en grand -->
 <div class="lightbox" id="lightbox" hidden aria-hidden="true"><img id="lightbox-img" alt=""></div>
 
@@ -262,6 +295,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=44" type="module"></script>
+<script src="/app.js?v=45" type="module"></script>
 </body>
 </html>
