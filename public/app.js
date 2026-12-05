@@ -1,5 +1,5 @@
 // Miutif : suivre ses artistes et être prévenu de leurs sorties à 9 h.
-import { searchArtists, searchFollowed, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=16";
+import { searchArtists, searchFollowed, playlistUrl, artistCatalog, featOf, catalogReleases, isReleased } from "./music.js?v=17";
 
 const $ = (s) => document.querySelector(s);
 const store = {
@@ -23,6 +23,7 @@ let excluded = new Set(store.get("excluded", [])); // artistes retirés à la ma
 let releases = store.get("releases", []);
 let upcoming = store.get("upcoming", []);               // sorties à venir (précommandes)
 let seen = new Set(store.get("seen", []));              // sorties déjà ouvertes (sans pastille)
+let ratings = store.get("ratings", {});                 // notes sur 5 : { idSortie: n, "a:idArtiste": n }
 let notifyHour = store.get("notifyHour", 9); // heure du récap
 let quiet = store.get("quiet", false);          // mode silencieux : seulement le récap
 let config = { hour: 9, appleMusic: false, vapidKey: null, country: store.get("country", "fr") };
@@ -669,6 +670,7 @@ async function openArtist(id, fallbackName = "") {
   sheetPhoto = null;
   $("#sheet-disco").innerHTML = '<p class="empty">Chargement de la discographie…</p>';
   $("#sheet-open").onclick = () => openInMusic(`https://music.apple.com/${config.country}/artist/${id}`);
+  paintStars($("#sheet-stars"), `a:${id}`);
   const followBtn = $("#sheet-follow");
   const paint = () => {
     const on = artists.some((a) => a.id === id);
@@ -699,7 +701,7 @@ async function openArtist(id, fallbackName = "") {
     <button class="tile" data-url="${esc(r.url)}">
       <img src="${esc(r.artwork)}" alt="" loading="lazy" decoding="async">
       <b>${esc(r.title)}</b>
-      <small>${esc(sub(r))}</small>
+      <small>${rateBadge(idOfUrl(r.url))}${esc(sub(r))}</small>
     </button>`;
   const year = (r) => new Date(r.date).getFullYear();
   sheetSections = {
@@ -816,6 +818,10 @@ function dayLabel(date) {
   return { big: cap, small: "" };
 }
 
+const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+const rateBadge = (id) => `<span class="rate" data-rate="${esc(id)}"${ratings[id] ? "" : " hidden"}>${STAR}${ratings[id] || ""}</span>`;
+const idOfUrl = (url) => (String(url).match(/\/(\d+)(?:\?.*)?$/) || [])[1] || "";
+
 const featFor = (r) => featOf(r, artists.find((a) => a.id === r.artistId)?.name);
 const releaseRow = (r) => {
   const feat = featFor(r);
@@ -826,7 +832,7 @@ const releaseRow = (r) => {
       <img class="cover" src="${esc(r.artwork)}" alt="" loading="lazy" decoding="async">
       <span class="lines">
         <b>${esc(r.title)}</b>
-        <span>${esc(r.artist)} · ${esc(r.kind)}</span>
+        <span>${rateBadge(r.id)}${esc(r.artist)} · ${esc(r.kind)}</span>
         ${feat ? `<span class="feat">feat. ${esc(feat)}</span>` : ""}
       </span>
       ${ICON_CHEV}
@@ -928,8 +934,9 @@ async function loadReleasesNow() {
     const before = releases;
     ({ recent: releases, upcoming } = await catalogReleases(artists.map((a) => a.id), { country: config.country, days: 30 }));
     // Apple oublie parfois une sortie d'une réponse à l'autre : on garde celles déjà vues (30 jours, artistes suivis)
-    const followed = new Set(artists.map((x) => x.id)), have = new Set(releases.map((x) => x.id));
-    const kept = before.filter((x) => !have.has(x.id) && followed.has(x.artistId) && Date.now() - Date.parse(x.date) <= 30 * 86400000);
+    const tkey = (x) => `${x.artist}|${x.title}`.toLowerCase();
+    const followed = new Set(artists.map((x) => x.id)), have = new Set(releases.flatMap((x) => [x.id, tkey(x)]));
+    const kept = before.filter((x) => !have.has(x.id) && !have.has(tkey(x)) && followed.has(x.artistId) && Date.now() - Date.parse(x.date) <= 30 * 86400000);
     if (kept.length) releases = [...releases, ...kept].sort((x, y) => y.date.localeCompare(x.date));
     store.set("releases", releases);
     store.set("upcoming", upcoming);
@@ -1294,7 +1301,7 @@ function openGrid(key) {
     <button class="tile" data-url="${esc(r.url)}">
       <img src="${esc(r.artwork)}" alt="" loading="lazy" decoding="async">
       <b>${esc(r.title)}</b>
-      <small>${esc(s.sub(r))}</small>
+      <small>${rateBadge(idOfUrl(r.url))}${esc(s.sub(r))}</small>
     </button>`).join("");
   $("#grid-scroller").scrollTop = 0;
   gridview.classList.remove("leaving");
@@ -1377,6 +1384,79 @@ for (const sel of ["#news", "#upcoming", "#sheet-disco"]) {
     openInMusic(row.dataset.url);
   });
 }
+function markUnseen(id) {
+  if (!seen.delete(id)) return;
+  store.set("seen", [...seen]);
+  lastNewsHtml = null;
+  renderNews();
+}
+
+// ---------- Notes sur 5 (sons, albums, artistes) ----------
+function setRating(key, n) {
+  if (n) ratings[key] = n; else delete ratings[key];
+  store.set("ratings", ratings);
+  document.querySelectorAll(`[data-rate="${CSS.escape(key)}"]`).forEach((el) => { el.hidden = !n; el.innerHTML = STAR + (n || ""); });
+  document.querySelectorAll(`.stars[data-key="${CSS.escape(key)}"]`).forEach((el) => paintStars(el, key));
+  lastNewsHtml = null;
+  haptic();
+}
+function paintStars(box, key) {
+  if (!box) return;
+  box.dataset.key = key;
+  const n = ratings[key] || 0;
+  box.innerHTML = [1, 2, 3, 4, 5].map((i) => `<button data-star="${i}" class="${i <= n ? "on" : ""}" aria-label="${i} étoile${i > 1 ? "s" : ""}">${STAR}</button>`).join("");
+}
+// toucher une étoile note ; toucher la note actuelle l'efface
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".stars [data-star]");
+  if (!b) return;
+  const key = b.parentElement.dataset.key, n = +b.dataset.star;
+  setRating(key, ratings[key] === n ? 0 : n);
+});
+
+/** Feuille ouverte par un appui long : note + pastille « pas encore écouté ». */
+function openRate(row) {
+  const url = row.dataset.url, id = row.dataset.id || idOfUrl(url);
+  const r = [...releases, ...upcoming, ...Object.values(sheetSections).flatMap((s) => s.items)].find((x) => x.id === id || idOfUrl(x.url) === id) || {};
+  $("#rate-cover").src = r.artwork || row.querySelector("img")?.src || "";
+  $("#rate-title").textContent = r.title || row.querySelector("b")?.textContent || "";
+  $("#rate-sub").textContent = r.artist ? `${r.artist}${r.kind ? ` · ${r.kind}` : ""}` : "";
+  paintStars($("#rate-stars"), id);
+  const inNews = releases.some((x) => x.id === id) || upcoming.some((x) => x.id === id);
+  const unread = $("#rate-unread");
+  unread.hidden = !inNews;
+  unread.textContent = seen.has(id) ? "Marquer comme non écouté" : "Marquer comme écouté";
+  unread.onclick = () => {
+    if (seen.has(id)) markUnseen(id); else { markSeen([id]); lastNewsHtml = null; renderNews(); }
+    closeRate();
+  };
+  $("#rate-open").onclick = () => { closeRate(); if (row.dataset.id) { markSeen([id]); lastNewsHtml = null; renderNews(); } openInMusic(url); };
+  $("#rate").hidden = false;
+  haptic();
+}
+function closeRate() { $("#rate").hidden = true; }
+$("#rate-close").addEventListener("click", closeRate);
+$("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeRate(); });
+
+// appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
+(() => {
+  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items";
+  let t = null, x0 = 0, y0 = 0, fired = false;
+  const cancel = () => { clearTimeout(t); t = null; };
+  document.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest("[data-url]");
+    if (!row || !row.closest(ZONES)) return;
+    fired = false; x0 = e.clientX; y0 = e.clientY;
+    cancel();
+    t = setTimeout(() => { t = null; fired = true; openRate(row); }, 450);
+  });
+  document.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
+  for (const ev of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(ev, cancel, true);
+  // le relâchement après un appui long n'ouvre pas Apple Music
+  document.addEventListener("click", (e) => { if (fired) { fired = false; if (e.target.closest(ZONES)) { e.stopPropagation(); e.preventDefault(); } } }, true);
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest(ZONES)) e.preventDefault(); });
+})();
+
 $("#mark-all").addEventListener("click", () => {
   markSeen([...releases, ...upcoming].map((r) => r.id));
   lastNewsHtml = null;

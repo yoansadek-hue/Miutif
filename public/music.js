@@ -107,6 +107,7 @@ function toRelease(c, followedId) {
     kind,
     date: c.releaseDate, // ISO, ex. 2026-11-14T08:00:00Z
     url: c.collectionViewUrl.replace(/\?uo=\d+$/, ""),
+    tracks: c.trackCount || 0,
     artwork: (c.artworkUrl100 || "").replace(/\/\d+x\d+bb\./, "/600x600bb."),
   };
 }
@@ -124,15 +125,29 @@ export function isReleased(r, now = Date.now()) {
 }
 
 export function filterRecent(releases, { days = 30, now = Date.now(), dedupe = true } = {}) {
-  const seen = new Set();
-  return releases
+  const list = releases
     .filter((r) => isReleased(r, now) && now - Date.parse(r.date) <= days * 86400000)
-    .sort((a, b) => b.date.localeCompare(a.date))
-    .filter((r) => {
-      if (!dedupe) return true;
-      const key = `${r.artist}|${r.title}`.toLowerCase();
-      return !seen.has(key) && seen.add(key);
-    });
+    .sort((a, b) => b.date.localeCompare(a.date));
+  return dedupe ? pickBest(list) : list;
+}
+
+/**
+ * Même sortie sous plusieurs fiches Apple (ex. NITROUS en 10, 15 et 16 titres) : on garde la plus complète.
+ * Les versions courtes sont souvent réservées à l'achat sur l'iTunes Store et ne s'écoutent pas dans Apple Music.
+ * L'ordre (le plus récent d'abord) est conservé.
+ */
+export function pickBest(list) {
+  const best = new Map();
+  for (const r of list) {
+    const key = `${r.artist}|${r.title}`.toLowerCase(), cur = best.get(key);
+    if (!cur || (r.tracks || 0) > (cur.tracks || 0)) best.set(key, r);
+  }
+  const out = [], done = new Set();
+  for (const r of list) {
+    const key = `${r.artist}|${r.title}`.toLowerCase();
+    if (!done.has(key)) { done.add(key); out.push(best.get(key)); }
+  }
+  return out;
 }
 
 /** Vérifie qu'un lien est bien une playlist Apple Music et renvoie l'adresse à lire. */
@@ -255,8 +270,7 @@ export async function artistCatalog(artistId, country = "fr") {
     .filter((c) => c.wrapperType === "collection" && c.collectionViewUrl && c.releaseDate && Date.parse(c.releaseDate) <= Date.now())
     .map((c) => ({ ...toRelease(c, id), mine: String(c.artistId) === id }))
     .sort((a, b) => b.date.localeCompare(a.date));
-  const uniq = (list) => { const seen = new Set(); return list.filter((r) => { const k = `${r.artist}|${r.title}`.toLowerCase(); return !seen.has(k) && seen.add(k); }); };
-  return { own: uniq(all.filter((r) => r.mine)), appearances: uniq(all.filter((r) => !r.mine)) };
+  return { own: pickBest(all.filter((r) => r.mine)), appearances: pickBest(all.filter((r) => !r.mine)) };
 }
 
 /** Toutes les sorties connues des artistes donnés (récentes et à venir), une entrée par artiste suivi. */
@@ -286,11 +300,10 @@ async function lookupReleases(artistIds, country, limits = [15]) {
 
 /** Sorties pas encore parues (précommandes), dans les `days` prochains jours, la plus proche d'abord. */
 export function filterUpcoming(releases, { days = 180, now = Date.now() } = {}) {
-  const seen = new Set();
-  return releases
+  const list = releases
     .filter((r) => !isReleased(r, now) && Date.parse(r.date) - now <= days * 86400000)
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .filter((r) => { const k = `${r.artist}|${r.title}`.toLowerCase(); return !seen.has(k) && seen.add(k); });
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return pickBest(list);
 }
 
 /** Sorties récentes des artistes donnés (une entrée par artiste suivi et par sortie si dedupe=false). */

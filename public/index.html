@@ -52,7 +52,7 @@
     transform-origin: 1.25px 11px; transform: rotate(calc(var(--i) * 45deg)); animation: splashspoke 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
   @keyframes splashspoke { 0% { opacity: 1; } 100% { opacity: 0.22; } }
 </style>
-<link rel="stylesheet" href="/style.css?v=29">
+<link rel="stylesheet" href="/style.css?v=30">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -180,6 +180,7 @@
       <div class="profile">
         <span class="avatar xl" id="sheet-avatar"></span>
         <h1 id="sheet-name"></h1>
+        <div class="stars" id="sheet-stars"></div>
         <div class="profile-actions">
           <button class="pill-btn" id="sheet-follow">Suivre</button>
           <button class="pill-btn ghost" id="sheet-open">Apple Music</button>
@@ -248,6 +249,19 @@
   </div>
 </div>
 
-<script src="/app.js?v=43" type="module"></script>
+<div class="modal sheet-modal" id="rate" hidden role="dialog" aria-modal="true" aria-labelledby="rate-title">
+  <div class="action-sheet">
+    <div class="rate-head">
+      <img id="rate-cover" alt="">
+      <div><b id="rate-title"></b><span id="rate-sub"></span></div>
+    </div>
+    <div class="stars big" id="rate-stars"></div>
+    <button id="rate-unread"></button>
+    <button id="rate-open">Ouvrir dans Apple Music</button>
+    <button id="rate-close" class="cancel">Fermer</button>
+  </div>
+</div>
+
+<script src="/app.js?v=44" type="module"></script>
 </body>
 </html>

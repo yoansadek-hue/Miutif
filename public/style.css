@@ -467,3 +467,34 @@ label.row { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Notes sur 5 ---------- */
+.rate { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; color: #ffd60a; font-weight: 600; }
+.rate[hidden] { display: none; }
+.rate svg { width: 12px; height: 12px; fill: currentColor; }
+.stars { display: flex; justify-content: center; gap: 6px; margin: 6px 0 4px; }
+.stars button { width: 30px; height: 30px; display: grid; place-items: center; }
+.stars svg { width: 22px; height: 22px; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linejoin: round; transition: transform 0.12s; }
+.stars button.on svg { fill: #ffd60a; stroke: #ffd60a; }
+.stars button:active svg { transform: scale(1.25); }
+.stars.big button { width: 44px; height: 44px; }
+.stars.big svg { width: 32px; height: 32px; }
+
+/* appui long : pas de menu iOS ni de sélection de texte */
+#news [data-url], #upcoming [data-url], #sheet-disco [data-url], #grid-items [data-url] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#news img, #upcoming img, #sheet-disco img, #grid-items img { -webkit-touch-callout: none; pointer-events: none; }
+
+.sheet-modal { place-items: end center; padding: 0 10px calc(10px + env(safe-area-inset-bottom)); }
+.action-sheet { width: min(420px, 100%); display: grid; gap: 8px; animation: rise 0.22s cubic-bezier(.2,.8,.2,1); }
+.action-sheet > * { border-radius: 14px; background: var(--surface); }
+.action-sheet > button { height: 54px; font-size: 17px; color: var(--accent); }
+.action-sheet > button:active { background: var(--surface-press); }
+.action-sheet > button[hidden] { display: none; }
+.action-sheet .cancel { font-weight: 600; color: var(--text); }
+.rate-head { display: flex; gap: 12px; align-items: center; padding: 14px; text-align: left; }
+.rate-head img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--surface-press); }
+.rate-head div { min-width: 0; display: grid; gap: 2px; }
+.rate-head b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rate-head span { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.action-sheet .stars.big { padding: 10px 0; margin: 0; }
+@keyframes rise { from { transform: translateY(40px); opacity: 0; } }
