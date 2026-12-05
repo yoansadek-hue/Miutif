@@ -1482,6 +1482,57 @@ function fillStars(box, n, active = -1) {
   });
 })();
 
+/** Feuille ouverte par un appui long : note + pastille « pas encore écouté ». */
+function openRate(row) {
+  const url = row.dataset.url, id = row.dataset.id || idOfUrl(url);
+  const r = [...releases, ...upcoming, ...Object.values(sheetSections).flatMap((s) => s.items)].find((x) => x.id === id || idOfUrl(x.url) === id) || ratings[id] || {};
+  $("#rate-cover").src = r.artwork || row.querySelector("img")?.src || "";
+  $("#rate-title").textContent = r.title || row.querySelector("b")?.textContent || "";
+  $("#rate-sub").textContent = r.artist ? `${r.artist}${r.kind ? ` · ${r.kind}` : ""}` : "";
+  paintStars($("#rate-stars"), id, null, {
+    title: r.title || ratings[id]?.title || row.querySelector("b")?.textContent || "", artist: r.artist || ratings[id]?.artist || "",
+    kind: r.kind || ratings[id]?.kind || "", artwork: r.artwork || ratings[id]?.artwork || row.querySelector("img")?.src || "", url, type: "release",
+  });
+  const inNews = releases.some((x) => x.id === id) || upcoming.some((x) => x.id === id);
+  const unread = $("#rate-unread");
+  unread.hidden = !inNews;
+  unread.textContent = seen.has(id) ? "Marquer comme non écouté" : "Marquer comme écouté";
+  unread.onclick = () => {
+    if (seen.has(id)) markUnseen(id); else { markSeen([id]); lastNewsHtml = null; renderNews(); }
+    closeRate();
+  };
+  $("#rate-open").onclick = () => { closeRate(); if (row.dataset.id) { markSeen([id]); lastNewsHtml = null; renderNews(); } openInMusic(url); };
+  $("#rate").hidden = false;
+  haptic();
+}
+function closeRate() { $("#rate").hidden = true; }
+$("#rate-close").addEventListener("click", closeRate);
+// l'étoile à droite de chaque son : note directe, sans appui long
+$("#news").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-star-btn]");
+  if (b) openRate(b.parentElement.querySelector(".main"));
+});
+$("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeRate(); });
+
+// appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
+(() => {
+  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items, #rates-list";
+  let t = null, x0 = 0, y0 = 0, fired = false;
+  const cancel = () => { clearTimeout(t); t = null; };
+  document.addEventListener("pointerdown", (e) => {
+    const row = e.target.closest("[data-url]");
+    if (!row || !row.closest(ZONES)) return;
+    fired = false; x0 = e.clientX; y0 = e.clientY;
+    cancel();
+    t = setTimeout(() => { t = null; fired = true; openRate(row); }, 450);
+  });
+  document.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
+  for (const ev of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(ev, cancel, true);
+  // le relâchement après un appui long n'ouvre pas Apple Music
+  document.addEventListener("click", (e) => { if (fired) { fired = false; if (e.target.closest(ZONES)) { e.stopPropagation(); e.preventDefault(); } } }, true);
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest(ZONES)) e.preventDefault(); });
+})();
+
 // ---------- Mes notes : triées, filtrables ----------
 const ratesView = $("#ratesview");
 let ratesType = "all", ratesMin = "all", ratesSort = "best";
