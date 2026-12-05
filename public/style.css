@@ -472,21 +472,24 @@ label.row { cursor: pointer; }
 .rate { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; color: #fff; font-weight: 600; }
 .rate[hidden] { display: none; }
 .rate svg { width: 12px; height: 12px; fill: currentColor; }
-.stars { display: grid; justify-items: center; gap: 4px; margin: 8px 0 4px; touch-action: none; }
-.stars .track { position: relative; display: block; cursor: pointer; padding: 4px 0; }
-.stars .track > span { display: flex; }
-.stars .track > .on { position: absolute; inset: 4px auto 4px 0; overflow: hidden; width: calc(var(--fill) * 1); pointer-events: none; }
-.stars svg { flex: 0 0 32px; width: 32px; height: 32px; fill: none; stroke: var(--faint); stroke-width: 1.6; stroke-linejoin: round; }
-.stars .on svg { fill: #fff; stroke: #fff; }
-.stars .val { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 16px; }
-.stars .clear { font-size: 13px; color: var(--accent); padding: 2px 8px; }
-.stars.big svg { flex-basis: 46px; width: 46px; height: 46px; }
-.stars.big .val { font-size: 17px; font-weight: 600; color: var(--text); }
-.ministars { position: relative; display: inline-block; }
-.ministars > span { display: flex; }
-.ministars > .on { position: absolute; inset: 0 auto 0 0; overflow: hidden; width: var(--fill); }
-.ministars svg { flex: 0 0 13px; width: 13px; height: 13px; fill: none; stroke: var(--faint); stroke-width: 2; }
-.ministars .on svg { fill: #fff; stroke: #fff; }
+.stars { display: grid; justify-items: center; gap: 6px; margin: 8px 0 4px; touch-action: none; -webkit-user-select: none; user-select: none; }
+.stars .track { display: flex; gap: 8px; padding: 6px 4px; cursor: pointer; }
+.st { position: relative; display: block; width: 30px; height: 29px; transition: transform 0.15s cubic-bezier(.2,.9,.3,1.4); }
+.st svg { display: block; width: 30px; height: 29px; fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-linejoin: round; }
+.st .f { position: absolute; left: 0; top: 0; bottom: 0; overflow: hidden; pointer-events: none; transition: width 0.12s ease-out; }
+.st .f svg { fill: #fff; stroke: #fff; }
+.stars.dragging .st .f { transition: width 0.06s linear; }
+.st.active { transform: scale(1.18); }
+.stars .foot { min-height: 22px; display: grid; place-items: center; }
+.stars .hint { font-size: 13px; color: var(--muted); }
+.stars.dragging .hint { visibility: hidden; }
+.stars .clear { font-size: 14px; color: var(--accent); padding: 2px 10px; }
+.stars.big .track { gap: 10px; }
+.stars.big .st, .stars.big .st svg { width: 44px; height: 42px; }
+.ministars { display: flex; gap: 2px; }
+.ministars .st, .ministars .st svg { width: 13px; height: 12.5px; }
+.ministars .st svg { stroke-width: 2; }
+.ministars .st .f { transition: none; }
 .rate-side { display: grid; justify-items: end; gap: 2px; padding-left: 8px; }
 .rate-side b { font-size: 15px; color: #fff; font-variant-numeric: tabular-nums; }
 

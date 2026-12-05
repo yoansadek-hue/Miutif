@@ -830,7 +830,10 @@ const fmtRate = (n) => String(Math.round(n * 4) / 4);
 const rateOf = (id) => ratings[id]?.n || 0;
 const rateBadge = (id) => `<span class="rate" data-rate="${esc(id)}"${rateOf(id) ? "" : " hidden"}>${STAR}${rateOf(id) ? fmtRate(rateOf(id)) : ""}</span>`;
 /** Petites étoiles en lecture seule (remplissage partiel). */
-const miniStars = (n) => `<span class="ministars" style="--fill:${(n / 5) * 100}%"><span>${STAR.repeat(5)}</span><span class="on">${STAR.repeat(5)}</span></span>`;
+// étoile cadrée au plus près (le remplissage partiel suit la forme : un quart = un quart de l'étoile)
+const STAR_TIGHT = '<svg viewBox="2 2 20 19.2" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
+const starsHtml = (n) => [0, 1, 2, 3, 4].map((k) => `<span class="st">${STAR_TIGHT}<span class="f" style="width:${Math.max(0, Math.min(1, n - k)) * 100}%">${STAR_TIGHT}</span></span>`).join("");
+const miniStars = (n) => `<span class="ministars">${starsHtml(n)}</span>`;
 const idOfUrl = (url) => (String(url).match(/\/(\d+)(?:\?.*)?$/) || [])[1] || "";
 
 const featFor = (r) => featOf(r, artists.find((a) => a.id === r.artistId)?.name);
@@ -1404,12 +1407,6 @@ function markUnseen(id) {
 }
 
 // ---------- Notes sur 5 (sons, albums, artistes), au quart ou au tiers d'étoile près ----------
-const STEPS = [0, 0.25, 0.5, 0.75, 1]; // fractions possibles dans une étoile
-function snapRate(x) { // x entre 0 et 5
-  const i = Math.min(4, Math.floor(x)), f = x - i;
-  const s = STEPS.reduce((b, v) => (Math.abs(v - f) < Math.abs(b - f) ? v : b), 0);
-  return Math.min(5, Math.max(0, i + s));
-}
 function setRating(key, n, meta = {}) {
   if (n) ratings[key] = { ...ratings[key], ...meta, n, at: Date.now() }; else delete ratings[key];
   store.set("ratings", ratings);
@@ -1424,88 +1421,65 @@ function paintStars(box, key, value = null, meta) {
   box.dataset.key = key;
   if (meta) box._meta = meta;
   const n = value ?? rateOf(key);
-  box.style.setProperty("--fill", `${(n / 5) * 100}%`);
-  box.innerHTML = `<span class="track"><span>${STAR.repeat(5)}</span><span class="on">${STAR.repeat(5)}</span></span>
-    <span class="val">${n ? fmtRate(n) : "Glisse pour noter"}</span>${n && value == null ? '<button class="clear" data-clear>Effacer</button>' : ""}`;
+  box.innerHTML = `<span class="track">${starsHtml(n)}</span>
+    <span class="foot">${n ? '<button class="clear" data-clear>Effacer</button>' : '<span class="hint">Glisse pour noter</span>'}</span>`;
 }
-// glisser (ou toucher) sur les étoiles : note au quart / tiers près, enregistrée au relâchement
+/** Pendant le glissement : seul le remplissage bouge (pas de reconstruction, donc fluide). */
+function fillStars(box, n, active = -1) {
+  box.querySelectorAll(".track .st").forEach((st, k) => {
+    st.querySelector(".f").style.width = `${Math.max(0, Math.min(1, n - k)) * 100}%`;
+    st.classList.toggle("active", k === active);
+  });
+}
+// glisser (ou toucher) sur les étoiles : note au quart près, enregistrée au relâchement
 (() => {
-  let drag = null;
-  const valueAt = (track, x) => { const b = track.getBoundingClientRect(); return Math.max(0.25, snapRate(Math.max(0, Math.min(1, (x - b.left) / b.width)) * 5 + 0.0001)); };
+  let drag = null, raf = 0, lastX = 0;
+  // l'étoile sous le doigt (les espaces entre étoiles comptent pour la plus proche), puis le quart dans l'étoile
+  const valueAt = (box, x) => {
+    const stars = [...box.querySelectorAll(".track .st")];
+    for (let k = 0; k < stars.length; k++) {
+      const r = stars[k].getBoundingClientRect(), next = stars[k + 1]?.getBoundingClientRect();
+      if (!next || x < (r.right + next.left) / 2) {
+        const f = (x - r.left) / r.width;
+        return { n: k + Math.min(1, Math.max(0.25, Math.round(f * 4) / 4)), k };
+      }
+    }
+    return { n: 5, k: 4 };
+  };
+  const update = () => {
+    raf = 0;
+    if (!drag) return;
+    const { n, k } = valueAt(drag.box, lastX);
+    if (n !== drag.n) { drag.n = n; fillStars(drag.box, n, k); haptic(); }
+  };
   document.addEventListener("pointerdown", (e) => {
-    const box = e.target.closest(".stars"), track = e.target.closest(".stars .track");
-    if (!box || !track) return;
+    const box = e.target.closest(".stars");
+    if (!box || !e.target.closest(".stars .track")) return;
     e.preventDefault();
-    drag = { box, track, n: valueAt(track, e.clientX), last: null };
-    paintStars(box, box.dataset.key, drag.n);
+    const { n, k } = valueAt(box, e.clientX);
+    drag = { box, n };
+    box.classList.add("dragging");
+    fillStars(box, n, k);
+    haptic();
   });
   document.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    const n = valueAt(drag.box.querySelector(".track"), e.clientX);
-    if (n !== drag.n) { drag.n = n; paintStars(drag.box, drag.box.dataset.key, n); if (navigator.vibrate) navigator.vibrate(3); }
+    lastX = e.clientX;
+    if (!raf) raf = requestAnimationFrame(update);
   });
   const end = () => {
     if (!drag) return;
     const { box, n } = drag; drag = null;
-    if (n) { setRating(box.dataset.key, n, box._meta || {}); haptic(); } else paintStars(box, box.dataset.key);
+    box.classList.remove("dragging");
+    fillStars(box, n);
+    setRating(box.dataset.key, n, box._meta || {});
   };
   document.addEventListener("pointerup", end);
   document.addEventListener("pointercancel", end);
   document.addEventListener("click", (e) => {
     const c = e.target.closest(".stars [data-clear]");
-    if (c) { setRating(c.parentElement.dataset.key, 0); haptic(); }
+    if (c) { setRating(c.closest(".stars").dataset.key, 0); haptic(); }
   });
-})();
-
-/** Feuille ouverte par un appui long : note + pastille « pas encore écouté ». */
-function openRate(row) {
-  const url = row.dataset.url, id = row.dataset.id || idOfUrl(url);
-  const r = [...releases, ...upcoming, ...Object.values(sheetSections).flatMap((s) => s.items)].find((x) => x.id === id || idOfUrl(x.url) === id) || ratings[id] || {};
-  $("#rate-cover").src = r.artwork || row.querySelector("img")?.src || "";
-  $("#rate-title").textContent = r.title || row.querySelector("b")?.textContent || "";
-  $("#rate-sub").textContent = r.artist ? `${r.artist}${r.kind ? ` · ${r.kind}` : ""}` : "";
-  paintStars($("#rate-stars"), id, null, {
-    title: r.title || ratings[id]?.title || row.querySelector("b")?.textContent || "", artist: r.artist || ratings[id]?.artist || "",
-    kind: r.kind || ratings[id]?.kind || "", artwork: r.artwork || ratings[id]?.artwork || row.querySelector("img")?.src || "", url, type: "release",
-  });
-  const inNews = releases.some((x) => x.id === id) || upcoming.some((x) => x.id === id);
-  const unread = $("#rate-unread");
-  unread.hidden = !inNews;
-  unread.textContent = seen.has(id) ? "Marquer comme non écouté" : "Marquer comme écouté";
-  unread.onclick = () => {
-    if (seen.has(id)) markUnseen(id); else { markSeen([id]); lastNewsHtml = null; renderNews(); }
-    closeRate();
-  };
-  $("#rate-open").onclick = () => { closeRate(); if (row.dataset.id) { markSeen([id]); lastNewsHtml = null; renderNews(); } openInMusic(url); };
-  $("#rate").hidden = false;
-  haptic();
-}
-function closeRate() { $("#rate").hidden = true; }
-$("#rate-close").addEventListener("click", closeRate);
-// l'étoile à droite de chaque son : note directe, sans appui long
-$("#news").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-star-btn]");
-  if (b) openRate(b.parentElement.querySelector(".main"));
-});
-$("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeRate(); });
-
-// appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
-(() => {
-  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items, #rates-list";
-  let t = null, x0 = 0, y0 = 0, fired = false;
-  const cancel = () => { clearTimeout(t); t = null; };
-  document.addEventListener("pointerdown", (e) => {
-    const row = e.target.closest("[data-url]");
-    if (!row || !row.closest(ZONES)) return;
-    fired = false; x0 = e.clientX; y0 = e.clientY;
-    cancel();
-    t = setTimeout(() => { t = null; fired = true; openRate(row); }, 450);
-  });
-  document.addEventListener("pointermove", (e) => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) cancel(); });
-  for (const ev of ["pointerup", "pointercancel", "scroll"]) document.addEventListener(ev, cancel, true);
-  // le relâchement après un appui long n'ouvre pas Apple Music
-  document.addEventListener("click", (e) => { if (fired) { fired = false; if (e.target.closest(ZONES)) { e.stopPropagation(); e.preventDefault(); } } }, true);
-  document.addEventListener("contextmenu", (e) => { if (e.target.closest(ZONES)) e.preventDefault(); });
 })();
 
 // ---------- Mes notes : triées, filtrables ----------
