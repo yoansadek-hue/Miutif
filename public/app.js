@@ -1516,7 +1516,7 @@ $("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeR
 
 // appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
 (() => {
-  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items, #rates-list, #rates-top";
+  const ZONES = "#news, #upcoming, #sheet-disco, #grid-items, #rates-list";
   let t = null, x0 = 0, y0 = 0, fired = false;
   const cancel = () => { clearTimeout(t); t = null; };
   document.addEventListener("pointerdown", (e) => {
@@ -1535,7 +1535,7 @@ $("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeR
 
 // ---------- Mes notes : triées, filtrables ----------
 const ratesView = $("#ratesview");
-let ratesType = "all", ratesSort = "best", ratesArtist = "";
+let ratesType = "all", ratesSort = "best";
 const ratesBuckets = new Set(); // étoiles choisies (5, 4, 3, 2, 1) ; vide = toutes
 const BUCKETS = [
   { b: 5, label: "Coups de cœur" }, { b: 4, label: "Très bons" }, { b: 3, label: "Bons" },
@@ -1571,7 +1571,6 @@ function renderRates() {
   const pass = (x, skip) =>
     (skip === "type" || ratesType === "all" || x.t === ratesType) &&
     (skip === "stars" || !ratesBuckets.size || ratesBuckets.has(bucketOf(x.n))) &&
-    (skip === "artist" || !ratesArtist || x.who.includes(ratesArtist)) &&
     (!q || fold(`${x.title} ${x.artist || ""}`).includes(q));
 
   document.querySelectorAll("#rates-type [data-type]").forEach((b) => b.classList.toggle("on", b.dataset.type === ratesType));
@@ -1582,19 +1581,7 @@ function renderRates() {
   }).join("");
   document.querySelectorAll("#rates-sort [data-sort]").forEach((b) => b.classList.toggle("on", b.dataset.sort === ratesSort));
 
-  // artistes présents dans les notes (les plus notés d'abord)
-  const whoCount = new Map();
-  for (const x of all.filter((x) => pass(x, "artist"))) for (const w of x.who) whoCount.set(w, (whoCount.get(w) || 0) + 1);
-  if (ratesArtist && !whoCount.has(ratesArtist)) whoCount.set(ratesArtist, 0);
-  const whos = [...whoCount.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  $("#rates-artists-wrap").hidden = whos.length < 2 && !ratesArtist;
-  $("#rates-artists").innerHTML = whos.map(([name]) => {
-    const id = artists.find((a) => a.name === name)?.id || all.find((x) => x.t === "artist" && x.title === name)?.artistId;
-    return `<button class="rf-artist${ratesArtist === name ? " on" : ""}" data-who="${esc(name)}">
-      <span class="avatar">${initial(name)}${id ? `<img src="${photo(id)}" alt="" loading="lazy">` : ""}</span><small>${esc(name)}</small></button>`;
-  }).join("");
-
-  const filtered = ratesType !== "all" || ratesBuckets.size || ratesArtist || q;
+  const filtered = ratesType !== "all" || ratesBuckets.size || q;
   $("#rates-reset").hidden = !filtered;
   let list = all.filter((x) => pass(x));
   const byDate = (x, y) => (y.at || 0) - (x.at || 0);
@@ -1605,28 +1592,7 @@ function renderRates() {
 
   $("#rates-sub").textContent = all.length ? (filtered ? `${list.length} sur ${plural(all.length, "note")}` : plural(all.length, "note")) : "";
 
-  // en haut, sans filtre : les coups de cœur en grand
-  const top = !filtered && ratesSort === "best" ? all.filter((x) => x.t !== "artist" && x.n >= 4.5).sort((x, y) => y.n - x.n || byDate(x, y)).slice(0, 12) : [];
-  $("#rates-top").innerHTML = top.length >= 3 && all.length >= 10 ? `
-    <div class="sugg-head"><h2>Tes préférés</h2></div>
-    <div class="carousel tiles">${top.map((x) => `
-      <button class="tile" data-url="${esc(x.url || "")}" data-id="${esc(x.k)}">
-        <img src="${esc(x.artwork || "")}" alt="" loading="lazy" decoding="async">
-        <b>${esc(x.title)}</b><small>${esc(x.artist || "")}</small>
-      </button>`).join("")}</div>` : "";
-
-  // les mieux / moins bien notés : rangés par nombre d'étoiles
-  if (ratesSort === "best" || ratesSort === "worst") {
-    const order = ratesSort === "best" ? BUCKETS : [...BUCKETS].reverse();
-    $("#rates-list").innerHTML = order.map(({ b, label }) => {
-      const items = list.filter((x) => bucketOf(x.n) === b);
-      return items.length ? `<section class="rate-group">
-        <div class="day-head rg-head"><h2>${label}</h2>${ratedIcon(b)}</div>
-        <ul class="list">${items.map(rateRow).join("")}</ul></section>` : "";
-    }).join("");
-  } else {
-    $("#rates-list").innerHTML = list.length ? `<ul class="list">${list.map(rateRow).join("")}</ul>` : "";
-  }
+  $("#rates-list").innerHTML = list.length ? `<ul class="list">${list.map(rateRow).join("")}</ul>` : "";
   $("#rates-empty").hidden = list.length > 0;
   $("#rates-empty").textContent = all.length ? "Rien avec ces filtres." : "Touche l'étoile à côté d'un son pour le noter. Les artistes se notent sur leur page.";
 }
@@ -1660,17 +1626,10 @@ $("#rates-stars").addEventListener("click", (e) => {
   haptic(); renderRates();
 });
 $("#rates-sort").addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (b) { ratesSort = b.dataset.sort; haptic(); renderRates(); } });
-$("#rates-artists").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-who]");
-  if (!b) return;
-  ratesArtist = ratesArtist === b.dataset.who ? "" : b.dataset.who;
-  haptic(); renderRates();
-});
 $("#rates-reset").addEventListener("click", () => {
-  ratesType = "all"; ratesArtist = ""; ratesBuckets.clear(); $("#rates-q").value = "";
+  ratesType = "all"; ratesBuckets.clear(); $("#rates-q").value = "";
   haptic(); renderRates();
 });
-$("#rates-top").addEventListener("click", (e) => { const t = e.target.closest("[data-url]"); if (t) openInMusic(t.dataset.url); });
 $("#rates-list").addEventListener("click", (e) => {
   const row = e.target.closest(".main");
   if (!row) return;

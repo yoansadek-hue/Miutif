@@ -556,3 +556,11 @@ body.split-on .sheet.ratesview { left: 0; z-index: 38; animation: push 0.34s cub
 .rg-head { display: flex; align-items: center; justify-content: space-between; }
 .rg-head .ministars .st svg { fill: #fff; stroke: #fff; }
 #rates-list .lines .ministars { margin-top: 4px; }
+
+/* filtres Notes : tout tient sur la largeur, sans défiler */
+.star-chips { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0 0 14px; }
+.star-chips button { height: 34px; padding: 0 2px; border-radius: 9px; background: var(--surface); display: grid; place-items: center; }
+.star-chips button.on { background: #fff; }
+.star-chips .ministars { gap: 1px; }
+.star-chips .ministars .st, .star-chips .ministars .st svg { width: 10px; height: 9.6px; }
+#rates-sort button { font-size: 13px; padding: 0 2px; }

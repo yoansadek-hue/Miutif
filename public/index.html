@@ -52,7 +52,7 @@
     transform-origin: 1.25px 11px; transform: rotate(calc(var(--i) * 45deg)); animation: splashspoke 0.8s linear infinite; animation-delay: calc(var(--i) * 0.1s - 0.8s); }
   @keyframes splashspoke { 0% { opacity: 1; } 100% { opacity: 0.22; } }
 </style>
-<link rel="stylesheet" href="/style.css?v=35">
+<link rel="stylesheet" href="/style.css?v=36">
 </head>
 <body>
 <div id="splash" aria-hidden="true">
@@ -226,20 +226,15 @@
           <button data-type="artist">Artistes</button>
         </div>
         <div class="rf-label">Étoiles</div>
-        <div class="chips star-chips" id="rates-stars"></div>
+        <div class="star-chips" id="rates-stars"></div>
         <div class="rf-label">Trier</div>
-        <div class="chips" id="rates-sort">
-          <button data-sort="best">Les mieux notés</button>
-          <button data-sort="worst">Les moins bien notés</button>
-          <button data-sort="recent">Notés récemment</button>
+        <div class="seg" id="rates-sort">
+          <button data-sort="best">Meilleures</button>
+          <button data-sort="worst">Pires</button>
+          <button data-sort="recent">Récentes</button>
           <button data-sort="az">A à Z</button>
         </div>
-        <div id="rates-artists-wrap" hidden>
-          <div class="rf-label">Artiste</div>
-          <div class="carousel rf-artists" id="rates-artists"></div>
-        </div>
         <button class="link rf-reset" id="rates-reset" hidden>Effacer les filtres</button>
-        <div id="rates-top"></div>
         <div id="rates-list"></div>
         <p class="empty" id="rates-empty" hidden></p>
       </section>
@@ -304,6 +299,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=52" type="module"></script>
+<script src="/app.js?v=53" type="module"></script>
 </body>
 </html>
