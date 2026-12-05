@@ -24,7 +24,10 @@ let releases = store.get("releases", []);
 let upcoming = store.get("upcoming", []);               // sorties à venir (précommandes)
 let seen = new Set(store.get("seen", []));              // sorties déjà ouvertes (sans pastille)
 // notes sur 5 (au quart ou au tiers d'étoile près) : { idSortie | "a:idArtiste": { n, title, artist, kind, artwork, url, at } }
-let ratings = Object.fromEntries(Object.entries(store.get("ratings", {})).map(([k, v]) => [k, typeof v === "number" ? { n: v } : v]));
+let ratings = Object.fromEntries(Object.entries(store.get("ratings", {})).map(([k, v]) => {
+  const r = typeof v === "number" ? { n: v } : v;
+  return [k, { ...r, n: Math.max(0.25, Math.round((r.n || 0) * 4) / 4) }]; // anciennes notes au tiers → quart le plus proche
+}));
 let notifyHour = store.get("notifyHour", 9); // heure du récap
 let quiet = store.get("quiet", false);          // mode silencieux : seulement le récap
 let config = { hour: 9, appleMusic: false, vapidKey: null, country: store.get("country", "fr") };
@@ -822,12 +825,8 @@ function dayLabel(date) {
 }
 
 const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8z"/></svg>';
-const FRAC = { 0.25: "¼", 0.33: "⅓", 0.5: "½", 0.67: "⅔", 0.75: "¾" };
-/** 3.75 → « 3¾ », 0.33 → « ⅓ » */
-function fmtRate(n) {
-  const i = Math.floor(n + 1e-6), f = FRAC[Math.round((n - i) * 100) / 100] || "";
-  return f ? `${i || ""}${f}` : String(i);
-}
+/** 3.75 → « 3.75 » (au quart d'étoile près) */
+const fmtRate = (n) => String(Math.round(n * 4) / 4);
 const rateOf = (id) => ratings[id]?.n || 0;
 const rateBadge = (id) => `<span class="rate" data-rate="${esc(id)}"${rateOf(id) ? "" : " hidden"}>${STAR}${rateOf(id) ? fmtRate(rateOf(id)) : ""}</span>`;
 /** Petites étoiles en lecture seule (remplissage partiel). */
@@ -847,8 +846,8 @@ const releaseRow = (r) => {
         <span>${rateBadge(r.id)}${esc(r.artist)} · ${esc(r.kind)}</span>
         ${feat ? `<span class="feat">feat. ${esc(feat)}</span>` : ""}
       </span>
-      ${ICON_CHEV}
     </button>
+    <button class="star-btn${rateOf(r.id) ? " on" : ""}" data-star-btn="${esc(r.id)}" aria-label="Noter">${STAR}</button>
   </li>`;
 };
 
@@ -1405,7 +1404,7 @@ function markUnseen(id) {
 }
 
 // ---------- Notes sur 5 (sons, albums, artistes), au quart ou au tiers d'étoile près ----------
-const STEPS = [0, 0.25, 0.33, 0.5, 0.67, 0.75, 1]; // fractions possibles dans une étoile
+const STEPS = [0, 0.25, 0.5, 0.75, 1]; // fractions possibles dans une étoile
 function snapRate(x) { // x entre 0 et 5
   const i = Math.min(4, Math.floor(x)), f = x - i;
   const s = STEPS.reduce((b, v) => (Math.abs(v - f) < Math.abs(b - f) ? v : b), 0);
@@ -1415,6 +1414,7 @@ function setRating(key, n, meta = {}) {
   if (n) ratings[key] = { ...ratings[key], ...meta, n, at: Date.now() }; else delete ratings[key];
   store.set("ratings", ratings);
   document.querySelectorAll(`[data-rate="${CSS.escape(key)}"]`).forEach((el) => { el.hidden = !n; el.innerHTML = STAR + (n ? fmtRate(n) : ""); });
+  document.querySelectorAll(`[data-star-btn="${CSS.escape(key)}"]`).forEach((el) => el.classList.toggle("on", !!n));
   document.querySelectorAll(`.stars[data-key="${CSS.escape(key)}"]`).forEach((el) => paintStars(el, key, null, el._meta));
   lastNewsHtml = null;
   if (!ratesView.hidden) renderRates();
@@ -1482,6 +1482,11 @@ function openRate(row) {
 }
 function closeRate() { $("#rate").hidden = true; }
 $("#rate-close").addEventListener("click", closeRate);
+// l'étoile à droite de chaque son : note directe, sans appui long
+$("#news").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-star-btn]");
+  if (b) openRate(b.parentElement.querySelector(".main"));
+});
 $("#rate").addEventListener("click", (e) => { if (e.target.id === "rate") closeRate(); });
 
 // appui long sur une sortie (Nouveautés, À venir, page d'artiste) → feuille de note
