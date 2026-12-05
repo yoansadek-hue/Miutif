@@ -1524,6 +1524,9 @@ function renderRates() {
   document.querySelectorAll("#rates-min [data-min]").forEach((b) => b.classList.toggle("on", b.dataset.min === ratesMin));
   document.querySelectorAll("#rates-sort [data-sort]").forEach((b) => b.classList.toggle("on", b.dataset.sort === ratesSort));
   if (ratesType !== "all") list = list.filter((x) => x.t === ratesType);
+  const fold = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const q = fold($("#rates-q").value.trim());
+  if (q) list = list.filter((x) => fold(`${x.title} ${x.artist || ""}`).includes(q));
   if (ratesMin === "low") list = list.filter((x) => x.n < 3);
   else if (ratesMin !== "all") list = list.filter((x) => x.n >= +ratesMin);
   list.sort(ratesSort === "recent" ? (x, y) => (y.at || 0) - (x.at || 0)
@@ -1542,7 +1545,7 @@ function renderRates() {
     </button></li>`;
   }).join("");
   $("#rates-empty").hidden = list.length > 0;
-  $("#rates-empty").textContent = counts.all ? "Aucune note avec ce filtre." : "Appui long sur un son ou un album pour le noter. Les artistes se notent sur leur page.";
+  $("#rates-empty").textContent = counts.all ? (q ? "Aucun résultat." : "Aucune note avec ce filtre.") : "Appui long sur un son ou un album pour le noter. Les artistes se notent sur leur page.";
 }
 function openRates() {
   renderRates();
@@ -1562,6 +1565,8 @@ function closeRates(from = 0) {
   setTimeout(() => { ratesView.hidden = true; ratesView.classList.remove("leaving"); ratesView.style.transform = ""; }, 300);
 }
 $("#rates-back").addEventListener("click", () => closeRates());
+$("#rates-q").addEventListener("input", () => renderRates());
+$("#rates-q").addEventListener("keydown", (e) => { if (e.key === "Enter") e.target.blur(); });
 swipeBack(ratesView, closeRates);
 $("#rates-type").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) { ratesType = b.dataset.type; renderRates(); } });
 $("#rates-min").addEventListener("click", (e) => { const b = e.target.closest("[data-min]"); if (b) { ratesMin = b.dataset.min; renderRates(); } });
